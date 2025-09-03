@@ -1060,7 +1060,7 @@ app.post('/api/store-token', (req, res) => {
 // Chat completion endpoint
 app.post('/api/chat', checkAPIKey, async (req, res) => {
     try {
-        const { messages, model = 'gpt-4.1-nano' } = req.body;
+        const { messages, model = 'gpt-4.1-nano', stream = false } = req.body;
         
         if (!messages || !Array.isArray(messages)) {
             return res.status(400).json({ error: 'Messages is required' });
@@ -1072,12 +1072,13 @@ app.post('/api/chat', checkAPIKey, async (req, res) => {
         // Make API call to puterjs AI services
         const response = await axios.post('https://api.puter.com/drivers/call', {
             interface: "puter-chat-completion",
-            driver: "openai-completion",
+            driver: model?.includes('gpt-') ? "openai-completion" : model.includes("claude") ? "claude" : model?.includes("deepseek") ? "deepseek" : model?.includes("gemini") ? "gemini" : model?.includes("meta-llama") ? "meta-llama" : model?.includes("mistral") ? "mistral" : model?.includes("pixtral") ? "pixtral" : model?.includes("codestral") ? "codestral" : model?.includes("google") ? "google" : model?.includes("grok") ? "xai" : "openai-completion",
             test_mode: false,
             method: "complete",
             args: {
                 messages: [...messages],
-                model: model
+                model: model,
+                stream: stream
             }
         }, {
             headers: {
@@ -1155,7 +1156,7 @@ app.post('/api/chat', checkAPIKey, async (req, res) => {
 // Image generation endpoint
 app.post('/api/generate-image', checkAPIKey, async (req, res) => {
     try {
-        const { prompt } = req.body;
+        const { prompt, driver } = req.body;
         
         if (!prompt) {
             return res.status(400).json({ error: 'Prompt is required' });
@@ -1166,8 +1167,8 @@ app.post('/api/generate-image', checkAPIKey, async (req, res) => {
         
         // Make API call to puterjs image generation
         const response = await axios.post('https://api.puter.com/drivers/call', {
-            interface: "puter-txt2img",
-            driver: "openai-txt2img",
+            interface: "puter-image-generation",
+            ...(driver && {driver: driver}),
             test_mode: false,
             method: "generate",
             args: {
@@ -1260,12 +1261,12 @@ app.post('/api/extract-text', checkAPIKey, async (req, res) => {
         
         // Make API call to puterjs OCR service
         const response = await axios.post('https://api.puter.com/drivers/call', {
-            interface: "puter-img2txt",
-            driver: "openai-img2txt",
+            interface: "puter-ocr",
+            driver: "aws-textract",
             test_mode: false,
-            method: "extract",
+            method: "recognize",
             args: {
-                image: imageUrl
+                source: imageUrl
             }
         }, {
             headers: {
@@ -1384,8 +1385,8 @@ app.post('/api/text-to-speech', checkAPIKey, async (req, res) => {
         
         // Make API call to puterjs text-to-speech service
         const response = await axios.post('https://api.puter.com/drivers/call', {
-            interface: "puter-txt2speech",
-            driver: "amazon-polly",
+            interface: "puter-tts",
+            driver: "aws-polly",
             test_mode: false,
             method: "synthesize",
             args: {
